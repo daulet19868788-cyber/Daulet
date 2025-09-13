@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Баня Даулет - Демоверсия</title>
+<style>
+body { font-family:'Segoe UI',sans-serif; margin:0; background:linear-gradient(to bottom,#ffecd2,#fcb69f); color:#333; }
+header { background:#8b0000; color:white; text-align:center; padding:30px 20px; }
+header h1 { margin:0; font-size:2.5em; }
+main { max-width:700px; margin:20px auto; background:white; padding:30px; border-radius:20px; box-shadow:0 5px 20px rgba(0,0,0,0.2);}
+label { display:block; margin-top:15px; font-weight:bold; }
+input, select { width:100%; padding:10px; margin-top:5px; border-radius:8px; border:1px solid #ccc; font-size:1em; }
+button { margin-top:20px; padding:15px; width:100%; background:#8b0000; color:white; border:none; border-radius:10px; font-size:1.2em; cursor:pointer; transition:0.3s;}
+button:hover { background:#a52a2a; }
+.hours-wrapper { display:flex; gap:20px; }
+.hours-container { display:flex; flex-wrap:wrap; gap:10px; flex:1; margin-top:10px; }
+.hour-checkbox { flex:0 0 80px; padding:5px; border:1px solid #ccc; border-radius:5px; text-align:center; cursor:pointer; }
+.hour-checkbox.disabled { background:#eee; cursor:not-allowed; color:#888; }
+.hour-checkbox input { display:none; }
+.hour-checkbox.selected { background:#8b0000; color:white; }
+.booked-list { min-width:150px; }
+.booked-list ul { list-style:none; padding:0; color:red; }
+.info { color:red; font-weight:bold; margin-top:10px; }
+</style>
+</head>
+<body>
+<header>
+<h1>Баня Даулет</h1>
+<p>Только суббота и воскресенье с 12:00 до 24:00</p>
+</header>
+<main>
+<label>Выберите дату (суббота или воскресенье):</label>
+<input type="date" id="date">
+
+<label>Выберите часы:</label>
+<div class="hours-wrapper">
+  <div class="hours-container" id="hoursContainer"></div>
+  <div class="booked-list">
+    <p><strong>Занятые часы:</strong></p>
+    <ul id="bookedList"></ul>
+  </div>
+</div>
+
+<label>Количество взрослых:</label>
+<input type="number" id="adults" min="0" value="1">
+
+<label>Количество детей 3-9 лет:</label>
+<input type="number" id="children" min="0" value="0">
+
+<label>Количество детей до 3 лет:</label>
+<input type="number" id="infants" min="0" value="0">
+
+<button id="calculate">Рассчитать стоимость</button>
+<p>Стоимость: <span id="total">0</span> тг</p>
+
+<button id="sendRequest">Отправить заявку</button>
+<p class="info" id="dayInfo"></p>
+</main>
+
+<script>
+// Элементы
+const hoursContainer = document.getElementById('hoursContainer');
+const bookedList = document.getElementById('bookedList');
+const dateInput = document.getElementById('date');
+const adultsInput = document.getElementById('adults');
+const childrenInput = document.getElementById('children');
+const infantsInput = document.getElementById('infants');
+const totalSpan = document.getElementById('total');
+const calculateBtn = document.getElementById('calculate');
+const sendRequestBtn = document.getElementById('sendRequest');
+const dayInfo = document.getElementById('dayInfo');
+
+let selectedHours = [];
+let bookedSlots = JSON.parse(localStorage.getItem('bookedSlots') || '{}');
+
+// Рендер часов
+function renderHours(date){
+  hoursContainer.innerHTML = '';
+  bookedList.innerHTML = '';
+  const day = new Date(date).getDay();
+  if(day !== 0 && day !== 6){
+    dayInfo.textContent = 'Сегодня баня не работает!';
+    return;
+  } else { dayInfo.textContent = ''; }
+
+  const booked = bookedSlots[date] || [];
+  booked.forEach(hour=>{
+    const li = document.createElement('li');
+    li.textContent = hour;
+    bookedList.appendChild(li);
+  });
+
+  for(let h=12; h<=24; h++){
+    const time = h + ':00';
+    const div = document.createElement('div');
+    div.classList.add('hour-checkbox');
+    if(booked.includes(time)){
+      div.classList.add('disabled');
+    }
+    div.innerHTML = `<input type="checkbox" value="${time}">${time}`;
+    div.addEventListener('click', ()=>{
+      if(div.classList.contains('disabled')) return;
+      const cb = div.querySelector('input');
+      cb.checked = !cb.checked;
+      div.classList.toggle('selected', cb.checked);
+      updateSelectedHours();
+    });
+    hoursContainer.appendChild(div);
+  }
+}
+
+function updateSelectedHours(){
+  selectedHours = [];
+  hoursContainer.querySelectorAll('input:checked').forEach(cb=>selectedHours.push(cb.value));
+}
+
+dateInput.addEventListener('change', ()=>{ renderHours(dateInput.value); selectedHours=[]; });
+
+// Расчет стоимости
+calculateBtn.addEventListener('click', ()=>{
+  if(selectedHours.length===0){ alert('Выберите хотя бы один час!'); return; }
+  const adults = parseInt(adultsInput.value)||0;
+  const children = parseInt(childrenInput.value)||0;
+  const infants = parseInt(infantsInput.value)||0;
+  const total = selectedHours.length*(adults*1500 + children*750 + infants*0);
+  totalSpan.textContent = total;
+});
+
+// Отправка заявки
+sendRequestBtn.addEventListener('click', ()=>{
+  if(selectedHours.length===0){ alert('Выберите хотя бы один час!'); return; }
+  const clientName = prompt("Введите ваше имя:");
+  const phone = prompt("Введите телефон:");
+  if(!clientName || !phone){ alert("Имя и телефон обязательны!"); return; }
+
+  const date = dateInput.value;
+  if(!bookedSlots[date]) bookedSlots[date] = [];
+  bookedSlots[date] = bookedSlots[date].concat(selectedHours);
+  localStorage.setItem('bookedSlots', JSON.stringify(bookedSlots));
+
+  alert(`Заявка отправлена!\nСумма: ${totalSpan.textContent} тг\nПозвоните для подтверждения на: +7 708 800 4220 (Назгул Б)\nВыбранные часы: ${selectedHours.join(', ')}`);
+
+  renderHours(dateInput.value);
+  selectedHours = [];
+});
+</script>
+</body>
+</html>
